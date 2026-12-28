@@ -1,0 +1,32 @@
+# Version serveur : lecture seule, joignable seulement depuis le serveur lui-même. Voir docs/SERVEUR.md
+name: mac-disk-cleaner
+
+services:
+  disque:
+    build: .
+    image: mac-disk-cleaner:4.0.0
+    container_name: mac-disk-cleaner
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]  # lire la taille de tous les fichiers, sans pouvoir rien modifier
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 64
+    environment:
+      MDC_CLE: ${MDC_CLE:?créer le fichier .env à partir de .env.exemple}
+      # Nom utilisé dans le navigateur, si ce n'est pas localhost (plusieurs noms : séparés par des virgules)
+      MDC_HOTES: ${MDC_HOTES:-}
+      # 1 si un serveur web avec certificat (Caddy…) est placé devant
+      MDC_HTTPS: ${MDC_HTTPS:-0}
+    volumes:
+      - /:/hote:ro
+      - donnees:/donnees
+    ports:
+      - "127.0.0.1:8765:8765"
+    logging:
+      driver: json-file
+      options: {max-size: "2m", max-file: "2"}
+
+volumes:
+  donnees:

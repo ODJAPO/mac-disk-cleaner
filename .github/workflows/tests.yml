@@ -1,0 +1,30 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        python: ["3.9", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+  installation-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer, puis lancer
+        run: |
+          tar -czf "$RUNNER_TEMP/code.tar.gz" -C .. "$(basename "$PWD")"
+          MDC_SANS_OUVRIR=1 MDC_ARCHIVE="file://$RUNNER_TEMP/code.tar.gz" bash installer.sh
+          test -d "$HOME/Applications/MacDiskCleaner.app"
+          MDC_SANS_NAVIGATEUR=1 "$HOME/Applications/MacDiskCleaner/MacDiskCleaner.command" &
+          for i in $(seq 20); do curl -fs http://127.0.0.1:8765/sante && exit 0; sleep 1; done
+          exit 1
