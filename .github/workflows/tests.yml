@@ -30,3 +30,10 @@ jobs:
           MDC_SANS_NAVIGATEUR=1 "$HOME/Applications/MacDiskCleaner/MacDiskCleaner.command" &
           for i in $(seq 20); do curl -fs http://127.0.0.1:8765/sante && exit 0; sleep 1; done
           exit 1
+      - name: Installer quand ~/Applications est verrouillé
+        run: |
+          rm -rf "$HOME/Applications/MacDiskCleaner" "$HOME/Applications/MacDiskCleaner.app"
+          chmod 555 "$HOME/Applications"
+          MDC_SANS_OUVRIR=1 MDC_ARCHIVE="file://$RUNNER_TEMP/code.tar.gz" bash installer.sh
+          test -x /Applications/MacDiskCleaner/MacDiskCleaner.command
+          osadecompile /Applications/MacDiskCleaner.app | grep -F '/Applications/MacDiskCleaner/MacDiskCleaner.command'

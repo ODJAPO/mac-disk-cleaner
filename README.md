@@ -12,9 +12,9 @@ Dans le Terminal, coller cette ligne :
 curl -fsSL https://raw.githubusercontent.com/ODJAPO/mac-disk-cleaner/main/installer.sh | bash
 ```
 
-Ensuite, ouvrir **MacDiskCleaner** avec Spotlight ou depuis `~/Applications`. Une fenêtre du Terminal s'ouvre, puis la page dans le navigateur. Pour arrêter : bouton « Quitter » de la page.
+Ensuite, ouvrir **MacDiskCleaner** avec Spotlight. L'installeur indique où il l'a placé : `~/Applications`, ou `/Applications` si ce dossier n'est pas accessible. Une fenêtre du Terminal s'ouvre, puis la page dans le navigateur. Pour arrêter : bouton « Quitter » de la page.
 
-La même ligne sert à mettre à jour. Pour désinstaller, mettre à la Corbeille `MacDiskCleaner` et `MacDiskCleaner.app` dans `~/Applications`, ainsi que `~/Library/Application Support/MacDiskCleaner` (historique des tailles).
+La même ligne sert à mettre à jour. Pour désinstaller, mettre à la Corbeille `MacDiskCleaner` et `MacDiskCleaner.app` dans ce même dossier, ainsi que `~/Library/Application Support/MacDiskCleaner` (historique des tailles).
 
 Sans installer : télécharger le code, puis `bash MacDiskCleaner.command`.
 

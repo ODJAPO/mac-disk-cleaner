@@ -5,8 +5,16 @@ set -euo pipefail
 
 principal() {
   local depot=${MDC_ARCHIVE:-https://github.com/ODJAPO/mac-disk-cleaner/archive/refs/heads/main.tar.gz}
-  local dossier="$HOME/Applications/MacDiskCleaner" icone="$HOME/Applications/MacDiskCleaner.app"
   [ "$(uname)" = Darwin ] || { echo "Cet installeur est pour Mac. Pour un serveur : docs/SERVEUR.md"; exit 1; }
+
+  # Premier emplacement où ce compte peut écrire : ~/Applications appartient parfois à l'administrateur.
+  local base="" essai
+  mkdir -p "$HOME/Applications" 2>/dev/null || true
+  for essai in "$HOME/Applications" "${MDC_APPLICATIONS:-/Applications}" "$HOME"; do
+    if [ -d "$essai" ] && [ -w "$essai" ]; then base=$essai; break; fi
+  done
+  [ -n "$base" ] || { echo "Aucun dossier où installer : rien n'a changé."; exit 1; }
+  local dossier="$base/MacDiskCleaner" icone="$base/MacDiskCleaner.app"
 
   local travail; travail=$(mktemp -d)
   # shellcheck disable=SC2064
@@ -16,7 +24,6 @@ principal() {
   [ -f "$travail/macdiskcleaner/__main__.py" ] || { echo "Archive incomplète : rien n'a changé."; exit 1; }
   chmod +x "$travail/MacDiskCleaner.command"
 
-  mkdir -p "$HOME/Applications"
   rm -rf "$dossier"
   mkdir "$dossier"
   cp -R "$travail/macdiskcleaner" "$travail/MacDiskCleaner.command" "$travail/README.md" "$travail/LICENSE" "$dossier/"
@@ -24,7 +31,7 @@ principal() {
   # Petite application qui ouvre le lanceur : on la trouve avec Spotlight ou dans le Launchpad.
   rm -rf "$icone"
   osacompile -o "$icone" \
-    -e 'set lanceur to POSIX path of (path to home folder) & "Applications/MacDiskCleaner/MacDiskCleaner.command"' \
+    -e "set lanceur to \"$dossier/MacDiskCleaner.command\"" \
     -e 'do shell script "/usr/bin/open -a Terminal " & quoted form of lanceur'
 
   echo "C'est installé : $icone"
