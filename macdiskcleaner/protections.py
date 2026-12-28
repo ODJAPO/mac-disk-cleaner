@@ -138,7 +138,7 @@ _R = re.compile
 REGLES_COMPTE = [
     (_R(r"Library/Caches/[^/]+$"), "Cache d'application",
      "Se recrée tout seul. Ferme l'application concernée avant.", SUR),
-    (_R(r"Library/Logs$"), "Journaux", "Historique technique des applications.", INFO),
+    (_R(r"Library/Logs$"), "Journaux", "Historique technique des applications. Ouvre le dossier pour trier son contenu.", VERIFIER),
     (_R(r"Library/Developer/Xcode/DerivedData$"), "Fichiers de compilation Xcode",
      "Recréés à la prochaine compilation. Ouvre le dossier pour trier son contenu.", SUR),
     (_R(r"Library/Developer/Xcode/(iOS|watchOS) DeviceSupport$"), "Fichiers Xcode par version d'iOS",
@@ -146,7 +146,7 @@ REGLES_COMPTE = [
     (_R(r"Library/Developer/Xcode/Archives$"), "Archives Xcode",
      "Versions publiées de tes applis : garde celles qui sont encore en ligne.", VERIFIER),
     (_R(r"Library/Developer/CoreSimulator$"), "Simulateurs iPhone",
-     "Dans le Terminal : xcrun simctl delete unavailable", INFO),
+     "Dans le Terminal, simulateurs périmés : xcrun simctl delete unavailable. Tous : xcrun simctl delete all", INFO),
     (_R(r"Library/Application Support/MobileSync/Backup/[^/]+$"), "Sauvegarde d'iPhone ou d'iPad",
      "Vérifie qu'une sauvegarde plus récente existe avant de la retirer.", VERIFIER),
     (_R(r"Library/Containers/com\.docker\.docker$"), "Docker",

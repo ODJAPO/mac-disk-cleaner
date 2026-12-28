@@ -7,8 +7,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
-        python: ["3.9", "3.14"]
+        include:
+          - {os: macos-latest, python: "3.9"}  # version fournie par Apple
+          - {os: macos-latest, python: "3.14"}
+          - {os: ubuntu-latest, python: "3.14"}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
