@@ -11,7 +11,12 @@ principal() {
   local base="" essai
   mkdir -p "$HOME/Applications" 2>/dev/null || true
   for essai in "$HOME/Applications" "${MDC_APPLICATIONS:-/Applications}" "$HOME"; do
-    if [ -d "$essai" ] && [ -w "$essai" ]; then base=$essai; break; fi
+    # Essai réel : les droits affichés ne suffisent pas, macOS peut refuser quand même.
+    if mkdir "$essai/.mdc-essai-$$" 2>/dev/null; then
+      rmdir "$essai/.mdc-essai-$$"
+      # Une installation précédente faite par un autre compte ne pourrait pas être remplacée.
+      if [ ! -e "$essai/MacDiskCleaner" ] || [ -w "$essai/MacDiskCleaner" ]; then base=$essai; break; fi
+    fi
   done
   [ -n "$base" ] || { echo "Aucun dossier où installer : rien n'a changé."; exit 1; }
   local dossier="$base/MacDiskCleaner" icone="$base/MacDiskCleaner.app"
@@ -19,6 +24,7 @@ principal() {
   local travail; travail=$(mktemp -d)
   # shellcheck disable=SC2064
   trap "rm -rf '$travail'" EXIT
+  echo "Installation dans $base"
   echo "Téléchargement…"
   curl -fsSL "$depot" | tar -xz -C "$travail" --strip-components 1
   [ -f "$travail/macdiskcleaner/__main__.py" ] || { echo "Archive incomplète : rien n'a changé."; exit 1; }
