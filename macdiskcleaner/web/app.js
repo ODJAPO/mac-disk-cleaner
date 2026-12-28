@@ -7,7 +7,7 @@ const ONGLETS = [
 ];
 const NIVEAUX = {sur: "Sans risque", verifier: "À vérifier", info: "Autre outil"};
 let infos = {}, etat = {}, onglet = "explorer", dossier = null, version = -1, conseils = new Map();
-let rendu = 0, dateChoisie = null;
+let enCours = false, rendu = 0, dateChoisie = null;
 const choisis = new Map();   // chemin -> taille
 
 // --- outils -------------------------------------------------------------------------------------
@@ -71,7 +71,9 @@ async function rafraichir() {
     $("erreur").textContent = etat.erreur;
     afficherEtat();
     if (etat.en_cours || etat.doublons_en_cours || etat.applis_en_cours) suite = 500;
-    if (etat.version !== version) {
+    const finie = enCours && !etat.en_cours;
+    enCours = !!etat.en_cours;
+    if (etat.version !== version || finie) {
       const premiere = version === -1;
       version = etat.version;
       if (!premiere && etat.analyse && dossier && !dossier.startsWith(etat.analyse.racine)) dossier = null;
@@ -93,9 +95,12 @@ function afficherEtat() {
     $("disque-texte").textContent = `${taille(d.libre)} libres sur ${taille(d.total)}`;
   }
   const occupe = c || r || etat.applis_en_cours;
-  $("analyser").disabled = !!(c || r);
+  // Pendant l'analyse, le bouton « Analyser » devient « Annuler ».
+  $("analyser").disabled = !!r;
+  $("analyser").textContent = c ? "Annuler" : "Analyser";
+  $("analyser").className = c ? "annuler" : "principal";
   $("progression").hidden = !occupe;
-  $("arreter").hidden = !(c || r);
+  $("arreter").hidden = !!c;
   if (occupe) {
     let part = null, titre, detail;
     if (c) {
@@ -462,6 +467,10 @@ function marquerRaccourci() {
 $("chemin").addEventListener("input", marquerRaccourci);
 $("lancer").addEventListener("submit", tenter(async e => {
   e.preventDefault();
+  if (etat.en_cours) {
+    await api("arreter", {});
+    return rafraichir();
+  }
   await api("analyser", {chemin: $("chemin").value});
   choisis.clear();
   dossier = dateChoisie = null;
@@ -470,7 +479,7 @@ $("lancer").addEventListener("submit", tenter(async e => {
   afficherSelection();
   rafraichir();
 }));
-$("arreter").onclick = tenter(() => api("arreter", {}));
+$("arreter").onclick = tenter(async () => { await api("arreter", {}); rafraichir(); });
 $("quitter").onclick = tenter(async () => {
   await api("quitter", {});
   clearTimeout(rafraichir.t);

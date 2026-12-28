@@ -30,6 +30,7 @@ class Etat:
         self.version = 0           # change quand les résultats changent
         self.applis = None
         self.applis_en_cours = ""
+        self.applis_stop = False
         self.recherche = None
         self.doublons = None
         self.jete = []
@@ -64,7 +65,7 @@ class Etat:
             except OSError as e:
                 erreur = "Historique non enregistré : %s" % (e.strerror or e)
         except Annule:
-            erreur, travail = "Analyse arrêtée", None
+            erreur, travail = "Analyse annulée", None
         except Exception as e:  # l'outil doit rester utilisable
             erreur, travail = "Analyse interrompue : %s" % e, None
         with self.verrou:
@@ -77,6 +78,7 @@ class Etat:
 
     def arreter(self):
         with self.verrou:
+            self.applis_stop = True
             for t in (self.en_cours, self.recherche):
                 if t:
                     t.arreter()
@@ -90,11 +92,20 @@ class Etat:
             if self.applis_en_cours:
                 raise Occupe("Mesure déjà en cours")
             self.applis_en_cours = "…"
+            self.applis_stop = False
+            self.erreur = ""
         threading.Thread(target=self._lister_applis, daemon=True).start()
+
+    def _avancer_applis(self, nom):
+        if self.applis_stop:
+            raise Annule()
+        self.applis_en_cours = nom
 
     def _lister_applis(self):
         try:
-            applis = applications.lister(lambda nom: setattr(self, "applis_en_cours", nom))
+            applis = applications.lister(self._avancer_applis)
+        except Annule:
+            applis, self.erreur = self.applis, "Mesure annulée"
         except Exception as e:
             applis, self.erreur = [], "Applications : %s" % e
         with self.verrou:
@@ -119,7 +130,7 @@ class Etat:
         try:
             groupes = travail.lancer().groupes
         except Annule:
-            erreur = "Recherche arrêtée"
+            erreur = "Recherche annulée"
         except Exception as e:
             erreur = "Recherche interrompue : %s" % e
         with self.verrou:

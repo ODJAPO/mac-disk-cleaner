@@ -300,6 +300,33 @@ class TestServeur(Base):
         self.assertEqual(self.appel("POST", "/api/remettre", {"chemin": f})[0].status, 200)
         self.assertTrue(os.path.exists(f))
 
+    def test_annuler(self):
+        ecrire(self.maison / "a.bin", 6 * MO)
+        self.etat.analyser(str(self.maison))
+        self.attendre()
+        gardee = self.etat.analyse
+        lire = Analyse._lire
+
+        def lentement(*a):
+            time.sleep(.3)
+            return lire(*a)
+        with mock.patch.object(Analyse, "_lire", lentement):
+            self.etat.analyser(str(self.maison))
+            self.appel("POST", "/api/arreter", {})
+            self.attendre()
+        self.assertEqual(self.etat.erreur, "Analyse annulée")
+        self.assertIs(self.etat.analyse, gardee)  # les résultats précédents restent affichés
+
+        self.etat.applis_en_cours = "…"
+
+        def lister(avancement):
+            avancement("Une")
+            self.etat.arreter()
+            avancement("Deux")
+        with mock.patch.object(module_etat.applications, "lister", lister):
+            self.etat._lister_applis()
+        self.assertEqual((self.etat.erreur, self.etat.applis_en_cours), ("Mesure annulée", ""))
+
     def test_element_contenu_dans_un_autre(self):
         self.assertEqual(Requete._chemins({"chemins": ["/a/b/c", "/a/b", "/a/bc"]}), ["/a/b", "/a/bc"])
 
