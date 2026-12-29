@@ -3,6 +3,7 @@
 import os
 import plistlib
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 
 from .config import EST_MAC, MAISON
@@ -90,3 +91,47 @@ def non_compte(utilise, compte):
     internes = volumes_internes() if EST_MAC else None
     return {"taille": ecart, "internes": min(internes, ecart) if internes is not None else None,
             "instantanes": instantanes() if EST_MAC else None}
+
+
+# Icône telle que le Finder la montre, pour les applications sans fichier .icns.
+SCRIPT_ICONE = """function run(argv) {
+  ObjC.import("AppKit");
+  $.NSWorkspace.sharedWorkspace.iconForFile(argv[0]).TIFFRepresentation.writeToFileAtomically(argv[1], true);
+}"""
+
+
+def _fichier_icns(appli):
+    try:
+        with open(os.path.join(appli, "Contents", "Info.plist"), "rb") as f:
+            nom = plistlib.load(f).get("CFBundleIconFile")
+    except Exception:
+        return None
+    if not isinstance(nom, str) or not nom:
+        return None
+    nom = os.path.basename(nom)  # jamais en dehors de l'application
+    chemin = os.path.join(appli, "Contents", "Resources", nom if nom.endswith(".icns") else nom + ".icns")
+    return chemin if os.path.isfile(chemin) else None
+
+
+def _en_png(source, dossier):
+    sortie = os.path.join(dossier, "icone.png")
+    if _commande("/usr/bin/sips", "-s", "format", "png", "-Z", "96", source, "--out", sortie) is None:
+        return None
+    try:
+        with open(sortie, "rb") as f:
+            png = f.read()
+    except OSError:
+        return None
+    return png if png.startswith(b"\x89PNG") else None
+
+
+def icone(appli):
+    """Logo d'une application, en PNG. None si introuvable."""
+    with tempfile.TemporaryDirectory() as dossier:
+        icns = _fichier_icns(appli)
+        png = _en_png(icns, dossier) if icns else None
+        if png:
+            return png
+        tiff = os.path.join(dossier, "icone.tiff")
+        _commande("/usr/bin/osascript", "-l", "JavaScript", "-e", SCRIPT_ICONE, appli, tiff)
+        return _en_png(tiff, dossier) if os.path.isfile(tiff) else None

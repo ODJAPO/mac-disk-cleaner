@@ -85,7 +85,7 @@ class Requete(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", type_)
         self.send_header("Content-Length", str(len(corps)))
-        for nom, valeur in list(ENTETES.items()) + list(entetes):
+        for nom, valeur in list(dict(ENTETES, **dict(entetes)).items()):
             self.send_header(nom, valeur)
         self.end_headers()
         if self.command != "HEAD":
@@ -158,6 +158,8 @@ class Requete(BaseHTTPRequestHandler):
             return self._repondre(200, type_, (WEB / nom).read_bytes())
         if url.path == "/export.csv":
             return self._executer(self._export)
+        if url.path == "/api/icone":
+            return self._executer(lambda: self._icone(urllib.parse.parse_qs(url.query).get("chemin", [""])[0]))
         lecture = {
             "/api/etat": self.server.etat.resume,
             "/api/infos": self._infos,
@@ -246,6 +248,12 @@ class Requete(BaseHTTPRequestHandler):
             if not any(c.startswith(g + "/") for g in gardes):
                 gardes.append(c)
         return gardes
+
+    def _icone(self, chemin):
+        png = self.server.etat.icone(chemin)
+        if png is None:
+            return self._refus(404, "Pas d'icône")
+        self._repondre(200, "image/png", png, [("Cache-Control", "private, max-age=3600")])
 
     def _infos(self):
         c = self.server.config

@@ -9,6 +9,7 @@ import threading
 import time
 import types
 import unittest
+import urllib.parse
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
@@ -330,6 +331,20 @@ class TestServeur(Base):
             self.etat._lister_applis()
         self.assertEqual((self.etat.erreur, self.etat.applis_en_cours), ("Mesure annulée", ""))
 
+    def test_icone_gardee_apres_suppression(self):
+        appli = self.maison / "Applications" / "Vieille appli d'été.app"
+        appli.mkdir(parents=True)
+        q = "/api/icone?chemin=" + urllib.parse.quote(str(appli))
+        with mock.patch.object(module_etat, "EST_MAC", True), \
+                mock.patch.object(macos, "icone", lambda a: b"\x89PNG-essai"):
+            self.assertEqual(self.appel("GET", q, cookie=False)[0].status, 401)
+            self.assertEqual(self.appel("GET", q)[1], b"\x89PNG-essai")
+            appli.rmdir()
+            r, d = self.appel("GET", q)
+            self.assertEqual((d, r.getheader("Content-Type")), (b"\x89PNG-essai", "image/png"))
+            for autre in ("/etc/passwd", "/absente.app", "x.app", ""):
+                self.assertEqual(self.appel("GET", "/api/icone?chemin=" + autre)[0].status, 404)
+
     def test_element_contenu_dans_un_autre(self):
         self.assertEqual(Requete._chemins({"chemins": ["/a/b/c", "/a/b", "/a/bc"]}), ["/a/b", "/a/bc"])
 
@@ -369,6 +384,13 @@ class TestMacos(Base):
                 mock.patch.object(macos, "instantanes", lambda: 0):
             self.assertEqual(macos.non_compte(206000 * MO, 192000 * MO),
                              {"taille": 14000 * MO, "internes": 8000 * MO, "instantanes": 0})
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS seulement")
+    def test_vraies_icones(self):
+        appli = next(str(a) for a in Path("/System/Applications").glob("*.app"))
+        self.assertGreater(len(macos.icone(appli)), 500)
+        with mock.patch.object(macos, "_fichier_icns", lambda a: None):  # par le Finder
+            self.assertGreater(len(macos.icone(appli)), 500)
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS seulement")
     def test_vraies_commandes_macos(self):

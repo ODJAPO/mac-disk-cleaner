@@ -34,6 +34,8 @@ class Etat:
         self.recherche = None
         self.doublons = None
         self.jete = []
+        self.icones = {}           # chemin -> PNG, gardé même une fois l'application à la Corbeille
+        self._places_icones = threading.Semaphore(3)
 
     # --- analyse ---
 
@@ -164,6 +166,7 @@ class Etat:
                     if not permis:
                         raise corbeille.Refus(raison)
                     taille = mesurer(chemin)
+                    self.icone(chemin)
                     entree = corbeille.mettre(chemin, self.config)
                     entree["taille"] = taille
                     self.jete.append(entree)
@@ -197,6 +200,17 @@ class Etat:
                     self.version += 1
                     return
         raise Demande("Élément inconnu")
+
+    def icone(self, chemin):
+        if not EST_MAC or not isinstance(chemin, str) or not chemin.startswith("/") or not chemin.endswith(".app"):
+            return None
+        if chemin not in self.icones:
+            with self._places_icones:
+                if chemin not in self.icones:
+                    if not os.path.isdir(chemin):
+                        return None
+                    self.icones[chemin] = macos.icone(chemin)
+        return self.icones[chemin]
 
     def montrer(self, chemin):
         if not EST_MAC:

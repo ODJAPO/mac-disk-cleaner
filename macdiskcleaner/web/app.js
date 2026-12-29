@@ -155,6 +155,15 @@ function ouvrir(chemin) {
   $("vue").focus({preventScroll: true});
 }
 
+// Logo d'une application ; rien ne s'affiche s'il est introuvable.
+function logo(chemin) {
+  if (!infos.mac || !chemin.endsWith(".app")) return null;
+  const i = el("img", {classe: "logo", alt: "", loading: "lazy", width: "32", height: "32",
+    src: "/api/icone?chemin=" + encodeURIComponent(chemin)});
+  i.addEventListener("error", () => i.remove());
+  return i;
+}
+
 function rang(x, options = {}) {
   const permis = x.permis && !options.sansCase;
   const ligne = el("div", {classe: "rang" + (choisis.has(x.chemin) ? " choisi" : "")});
@@ -177,8 +186,8 @@ function rang(x, options = {}) {
   ligne.append(
     coche || el("span"),
     el("span", {classe: "taille"}, options.taille || taille(x.taille)),
-    el("div", {}, titre, niveau, (options.sous || []).filter(Boolean).map(s => el("div", {classe: "sous"}, s)),
-      options.part !== undefined && barre(options.part)),
+    el("div", {classe: "corps"}, logo(x.chemin), el("div", {}, titre, niveau, (options.sous || []).filter(Boolean).map(s => el("div", {classe: "sous"}, s)),
+      options.part !== undefined && barre(options.part))),
     actions);
   return ligne;
 }
@@ -467,7 +476,7 @@ $("selection-vider").onclick = () => { choisis.clear(); afficherSelection(); aff
 $("selection-jeter").onclick = () => {
   const s = selectionUtile().sort((a, b) => b[1] - a[1]);
   $("conf-titre").textContent = `Mettre ${pluriel(s.length, "élément", "éléments")} à la Corbeille ?`;
-  $("conf-liste").replaceChildren(...s.map(([c, t]) => el("li", {}, el("strong", {}, taille(t) + "  " + (nomClair(c) ? nomClair(c) + "  " : "")), c)));
+  $("conf-liste").replaceChildren(...s.map(([c, t]) => el("li", {}, logo(c), el("span", {}, el("strong", {}, taille(t) + "  " + (nomClair(c) ? nomClair(c) + "  " : "")), c))));
   $("conf-note").textContent = "Tu pourras les remettre à leur place tant que la Corbeille n'est pas vidée. " +
     "Attention : un fichier synchronisé avec iCloud (Bureau et Documents, souvent) disparaît aussi de tes autres appareils.";
   $("confirmation").showModal();

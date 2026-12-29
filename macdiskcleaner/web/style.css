@@ -71,6 +71,9 @@ nav button[aria-selected=true]{color:var(--texte);border-bottom-color:var(--vert
 .rang:first-child{border-top:0}
 .rang.choisi{background:var(--vert-clair)}
 .rang .taille{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.rang .corps{display:flex;gap:10px;align-items:center}
+.rang .corps>div{flex:1;min-width:0}
+.logo{width:32px;height:32px;flex:none;object-fit:contain}
 .rang .nom{overflow-wrap:anywhere;font-weight:600}
 .rang .sous{font-size:13px;color:var(--doux);overflow-wrap:anywhere}
 .rang .part{height:4px;border-radius:2px;background:var(--vert);margin-top:5px;min-width:2px}
@@ -91,7 +94,7 @@ nav button[aria-selected=true]{color:var(--texte);border-bottom-color:var(--vert
 dialog{border:0;border-radius:14px;padding:22px;max-width:560px;width:calc(100% - 32px);background:var(--carte);color:var(--texte);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog ul{margin:0 0 12px;padding:0;list-style:none;max-height:260px;overflow:auto;border:1px solid var(--trait);border-radius:8px}
-dialog li{padding:8px 12px;border-top:1px solid var(--trait);font-size:13px;overflow-wrap:anywhere}
+dialog li{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--trait);font-size:13px;overflow-wrap:anywhere}
 dialog li:first-child{border-top:0}
 #message{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--texte);color:var(--fond);padding:10px 18px;border-radius:10px;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s}
 #message.visible{opacity:1}

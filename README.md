@@ -31,7 +31,7 @@ Sans installer : télécharger le code, puis `bash MacDiskCleaner.command`.
 | Explorer | Carte et liste des dossiers, à parcourir jusqu'au fichier |
 | Ménage conseillé | Caches, projets de code, sauvegardes d'iPhone (appareil et date), installeurs, Docker… avec le niveau de risque |
 | Gros fichiers | Plus de 50 Mo, par taille ou par ancienneté |
-| Applications | Taille, données associées et dernière ouverture |
+| Applications | Logo, taille, données associées et dernière ouverture |
 | Doublons | Fichiers au contenu strictement identique |
 | Évolution | Ce qui a grossi depuis une analyse précédente du même dossier |
 | Corbeille | Ce qui vient d'être retiré, avec retour en arrière |
