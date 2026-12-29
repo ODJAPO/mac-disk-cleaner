@@ -6,7 +6,7 @@ import subprocess
 import threading
 import time
 
-from . import applications, corbeille, doublons, historique
+from . import applications, corbeille, doublons, historique, macos
 from .analyse import Analyse, Annule, mesurer
 from .config import EST_MAC, MAISON
 from .protections import verifier
@@ -60,6 +60,7 @@ class Etat:
         erreur = ""
         try:
             travail.lancer()
+            self._completer(travail)
             try:
                 historique.enregistrer(self.config, travail)
             except OSError as e:
@@ -75,6 +76,17 @@ class Etat:
                 self.analyse = travail
                 self.doublons = None
                 self.version += 1
+
+    @staticmethod
+    def _completer(travail):
+        if EST_MAC:
+            travail.acces_complet = macos.acces_complet()
+        if os.path.ismount(travail.racine):
+            try:
+                u = shutil.disk_usage(macos.DONNEES if EST_MAC and travail.racine == "/" else travail.racine)
+            except OSError:
+                return
+            travail.non_compte = macos.non_compte(u.total - u.free, travail.arbre.taille)
 
     def arreter(self):
         with self.verrou:
@@ -216,6 +228,7 @@ class Etat:
                 "racine": a.racine, "taille": a.arbre.taille, "fichiers": a.fichiers, "dossiers": a.dossiers,
                 "fin": a.fin, "duree": a.fin - a.debut, "erreurs": a.nb_erreurs, "refus": a.refus,
                 "en_ligne": a.en_ligne, "en_ligne_taille": a.en_ligne_taille, "disques_sautes": a.disques_sautes[:50],
+                "non_compte": a.non_compte, "acces_complet": a.acces_complet,
             }
         return d
 

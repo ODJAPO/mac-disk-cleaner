@@ -29,14 +29,14 @@ Sans installer : télécharger le code, puis `bash MacDiskCleaner.command`.
 | Onglet | Contenu |
 | --- | --- |
 | Explorer | Carte et liste des dossiers, à parcourir jusqu'au fichier |
-| Ménage conseillé | Caches, projets de code, sauvegardes d'iPhone, installeurs, Docker… avec le niveau de risque |
+| Ménage conseillé | Caches, projets de code, sauvegardes d'iPhone (appareil et date), installeurs, Docker… avec le niveau de risque |
 | Gros fichiers | Plus de 50 Mo, par taille ou par ancienneté |
 | Applications | Taille, données associées et dernière ouverture |
 | Doublons | Fichiers au contenu strictement identique |
 | Évolution | Ce qui a grossi depuis une analyse précédente du même dossier |
 | Corbeille | Ce qui vient d'être retiré, avec retour en arrière |
 
-Les tailles sont celles réellement occupées sur le disque : un fichier resté dans iCloud ne compte pas, un fichier à plusieurs noms compte une fois. Les unités sont celles du Finder (1 Go = 1 milliard d'octets).
+Les tailles sont celles réellement occupées sur le disque : un fichier resté dans iCloud ne compte pas, un fichier à plusieurs noms compte une fois. L'analyse de tout le Mac indique aussi la place non comptée et ses causes. Les unités sont celles du Finder (1 Go = 1 milliard d'octets).
 
 ## Sécurité
 

@@ -26,7 +26,7 @@ Pour arrêter et tout retirer : `docker compose down -v`.
 Télécharger l'image de base à part, lui donner un nom local, puis :
 
 ```bash
-docker build --pull=false --build-arg IMAGE_PYTHON=<nom-local> -t mac-disk-cleaner:4.0.2 .
+docker build --pull=false --build-arg IMAGE_PYTHON=<nom-local> -t mac-disk-cleaner:4.1.0 .
 docker compose up -d --no-build
 ```
 

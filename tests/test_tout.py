@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,7 @@ import threading
 import time
 import types
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -16,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from macdiskcleaner import analyse as module_analyse  # noqa: E402
 from macdiskcleaner import config as module_config  # noqa: E402
 from macdiskcleaner import corbeille, doublons, historique, protections  # noqa: E402
+from macdiskcleaner import macos  # noqa: E402
 from macdiskcleaner import etat as module_etat  # noqa: E402
 from macdiskcleaner.analyse import Analyse, mesurer  # noqa: E402
 from macdiskcleaner.etat import Etat  # noqa: E402
@@ -329,6 +332,48 @@ class TestServeur(Base):
 
     def test_element_contenu_dans_un_autre(self):
         self.assertEqual(Requete._chemins({"chemins": ["/a/b/c", "/a/b", "/a/bc"]}), ["/a/b", "/a/bc"])
+
+
+class TestMacos(Base):
+    def test_sauvegarde_identifiee(self):
+        zone = self.maison / "Library" / "Application Support" / "MobileSync" / "Backup"
+        for nom in ("aaa", "bbb", "ccc"):
+            ecrire(zone / nom / "00" / "f", 30 * MO)
+        with open(str(zone / "aaa" / "Info.plist"), "wb") as f:
+            plistlib.dump({"Device Name": "iPhone d'Alex", "Product Name": "iPhone 8", "Product Version": "13.1.2",
+                           "Last Backup Date": datetime(2021, 8, 29, 12, 28, 40)}, f)
+        (zone / "bbb" / "Info.plist").write_bytes(b"illisible")
+        c = {os.path.basename(x["chemin"]): x["sauvegarde"] for x in Analyse(str(self.maison)).lancer().conseils}
+        self.assertEqual(c, {"aaa": {"appareil": "iPhone d'Alex", "modele": "iPhone 8", "version": "13.1.2",
+                                     "date": 1630240120.0}, "bbb": None, "ccc": None})
+
+    def test_acces_complet(self):
+        m = str(self.maison)
+        self.assertIsNone(macos.acces_complet(m))
+        ecrire(self.maison / "Library" / "Application Support" / "com.apple.TCC" / "TCC.db", 10)
+        self.assertTrue(macos.acces_complet(m))
+        with mock.patch("builtins.open", side_effect=PermissionError):
+            self.assertFalse(macos.acces_complet(m))
+
+    def test_volumes_internes_du_bon_disque(self):
+        def v(nom, role, taille):
+            return {"DeviceIdentifier": nom, "Roles": [role] if role else [], "CapacityInUse": taille}
+        liste = {"Containers": [{"Volumes": [v("disk9s1", "", 99)]}, {"Volumes": [
+            v("disk3s1", "System", 10), v("disk3s5", "Data", 100), v("disk3s6", "VM", 3), v("disk3s2", "Preboot", 4)]}]}
+        self.assertEqual(macos._somme_internes(liste, "disk3s5"), 7)
+        self.assertIsNone(macos._somme_internes(liste, "disk7"))
+
+    def test_non_compte(self):
+        self.assertIsNone(macos.non_compte(100 * MO, 200 * MO))
+        with mock.patch.object(macos, "EST_MAC", True), mock.patch.object(macos, "volumes_internes", lambda: 8000 * MO), \
+                mock.patch.object(macos, "instantanes", lambda: 0):
+            self.assertEqual(macos.non_compte(206000 * MO, 192000 * MO),
+                             {"taille": 14000 * MO, "internes": 8000 * MO, "instantanes": 0})
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS seulement")
+    def test_vraies_commandes_macos(self):
+        self.assertGreater(macos.volumes_internes(), 0)
+        self.assertGreaterEqual(macos.instantanes(), 0)
 
 
 class TestDemarrage(Base):

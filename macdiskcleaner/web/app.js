@@ -35,6 +35,10 @@ function taille(n) {
 const nombre = n => n.toLocaleString("fr-FR");
 const date = t => new Date(t * 1000).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
 const dateHeure = t => new Date(t * 1000).toLocaleString("fr-FR", {dateStyle: "medium", timeStyle: "short"});
+function anciennete(t) {
+  const mois = Math.floor((Date.now() / 1000 - t) / 2629800);
+  return mois < 1 ? "ce mois-ci" : mois < 12 ? `il y a ${mois} mois` : `il y a ${pluriel(Math.floor(mois / 12), "an", "ans")}`;
+}
 const parent = c => c.slice(0, c.lastIndexOf("/")) || "/";
 const nomDe = c => c.slice(c.lastIndexOf("/") + 1) || c;
 const pluriel = (n, un, des) => nombre(n) + " " + (n > 1 ? des : un);
@@ -121,9 +125,10 @@ function afficherEtat() {
     $("prog-jauge").firstElementChild.style.width = part === null ? "" : 100 * part + "%";
   }
   const lignes = [];
-  if (a && a.refus && infos.mac) lignes.push(
+  // Conseil inutile si l'accès complet est déjà accordé : le reste est réservé au système.
+  if (a && a.refus && infos.mac && a.acces_complet !== true) lignes.push(
     `${pluriel(a.refus, "élément n'a pas pu être lu", "éléments n'ont pas pu être lus")} : macOS les protège.`,
-    "Pour tout voir : Réglages Système > Confidentialité et sécurité > Accès complet au disque, active Terminal, puis relance l'outil.");
+    "Pour tout voir : Réglages Système (ou Préférences Système) > Confidentialité et sécurité > Accès complet au disque, active Terminal, puis relance l'outil.");
   $("avis").hidden = !lignes.length;
   $("avis").replaceChildren(...lignes.map(t => el("p", {}, t)));
 }
@@ -182,6 +187,33 @@ function barre(part) {
   b.style.width = 100 * Math.min(1, part) + "%";
   return b;
 }
+// Nom et description d'un conseil ; une sauvegarde porte le nom de son appareil.
+function decrire(c) {
+  const s = c.sauvegarde;
+  if (s === undefined) return {nom: c.titre, details: [c.texte]};
+  if (!s) return {nom: c.titre, details: ["Appareil et date illisibles : sauvegarde incomplète ou protégée.", c.texte]};
+  const modele = [s.modele, s.version && (/ipad/i.test(s.modele) ? "iPadOS " : "iOS ") + s.version].filter(Boolean).join(", ");
+  return {nom: "Sauvegarde : " + (s.appareil || s.modele || "appareil inconnu"), details: [modele,
+    s.date ? `Sauvegardé le ${date(s.date)} (${anciennete(s.date)})` : "Date de sauvegarde inconnue", c.texte]};
+}
+async function chargerConseils() {
+  const c = await api("conseils");
+  conseils = new Map(c.map(x => [x.chemin, x]));
+  return c;
+}
+const resumer = c => c.sauvegarde === undefined ? [c.titre + ". " + c.texte] : decrire(c).details;
+const nomClair = chemin => conseils.get(chemin)?.sauvegarde && decrire(conseils.get(chemin)).nom;
+
+function rangNonCompte(n, a) {
+  const reste = n.taille - (n.internes || 0), causes = [];
+  if (a.refus) causes.push(pluriel(a.refus, "élément protégé", "éléments protégés"));
+  if (n.instantanes) causes.push(pluriel(n.instantanes, "instantané local", "instantanés locaux") + " (Time Machine ou mise à jour)");
+  causes.push("fichiers temporaires du système");
+  return rang({taille: n.taille, chemin: ""}, {nom: "Non compté", sansFinder: true, sous: [
+    "Place utilisée sur le disque, mais absente des dossiers analysés.",
+    n.internes ? `${taille(n.internes)} : volumes réservés à macOS (démarrage, mémoire virtuelle, secours).` : "",
+    reste > 5e8 && `${taille(reste)} : causes possibles, ${causes.join(", ")}.`]});
+}
 const liste = rangs => el("div", {classe: "liste"}, rangs);
 const vide = (texte, bouton) => el("div", {classe: "vide"}, el("p", {}, texte), bouton);
 const theorique = x => x.theorique > 1.2 * x.taille + 1e6 && `Taille affichée ailleurs : ${taille(x.theorique)}`;
@@ -205,8 +237,7 @@ function parMorceaux(donnees, faire, pas = 150) {
 
 const VUES = {
   async explorer() {
-    const [d, c] = await Promise.all([api("dossier", {chemin: dossier}), api("conseils")]);
-    conseils = new Map(c.map(x => [x.chemin, x]));
+    const [d] = await Promise.all([api("dossier", {chemin: dossier}), chargerConseils()]);
     dossier = d.chemin;
     const fil = el("div", {classe: "fil"});
     const base = d.racine === "/" ? "" : d.racine;
@@ -218,20 +249,24 @@ const VUES = {
     fil.append(el("strong", {}, `${taille(d.taille)}, ${pluriel(d.fichiers, "fichier", "fichiers")}`));
 
     const rangs = d.elements.map(x => rang(x, {
+      nom: nomClair(x.chemin),
       ouvrir: x.type === "dossier" ? () => ouvrir(x.chemin) : null,
       part: d.taille ? x.taille / d.taille : 0,
       niveau: conseils.get(x.chemin)?.niveau,
-      sous: [conseils.get(x.chemin) && conseils.get(x.chemin).titre + ". " + conseils.get(x.chemin).texte,
+      sous: [...(conseils.has(x.chemin) ? resumer(conseils.get(x.chemin)) : []),
         x.type === "dossier" ? pluriel(x.fichiers, "fichier", "fichiers") : "Fichier du " + date(x.modifie), theorique(x)],
     }));
     if (d.petits) rangs.push(rang({taille: d.petits_taille, chemin: ""}, {
       nom: pluriel(d.petits, "petit dossier", "petits dossiers") + " de moins de 1 Mo", sansFinder: true}));
     if (d.autres_fichiers) rangs.push(rang({taille: d.autres_taille, chemin: ""}, {
       nom: pluriel(d.autres_fichiers, "autre fichier", "autres fichiers"), sansFinder: true}));
+    if (d.chemin === d.racine && etat.analyse.non_compte) rangs.push(rangNonCompte(etat.analyse.non_compte, etat.analyse));
     const carte = d.elements.length ? el("div", {classe: "carte"}) : null;
     setTimeout(() => carte && dessinerCarte(carte, d));
     const a = etat.analyse;
     const note = [`Analyse du ${dateHeure(a.fin)}`];
+    if (a.refus && a.acces_complet === true)
+      note.push(`${pluriel(a.refus, "élément réservé", "éléments réservés")} au système ou à un autre compte, voir « Non lus »`);
     if (a.en_ligne) note.push(`${pluriel(a.en_ligne, "élément iCloud", "éléments iCloud")} en ligne, sans place occupée ici`);
     if (a.disques_sautes.length) note.push(`autres disques non comptés : ${a.disques_sautes.slice(0, 3).join(", ")}`);
     return [fil, carte, rangs.length ? liste(rangs) : vide("Ce dossier est vide."),
@@ -240,7 +275,7 @@ const VUES = {
   },
 
   async conseils() {
-    const c = await api("conseils");
+    const c = await chargerConseils();
     if (!c.length) return vide("Rien de particulier à signaler dans ce dossier.");
     const total = c.filter(x => x.niveau === "sur" && x.permis).reduce((s, x) => s + x.taille, 0);
     const ordre = {sur: 0, verifier: 1, info: 2};
@@ -255,7 +290,7 @@ const VUES = {
           afficher();
         }}, "Cocher ce qui est sans risque")),
       parMorceaux(c, x => rang(x, {
-        nom: x.titre, niveau: x.niveau, sous: [x.texte, x.chemin], sansRaison: true,
+        nom: decrire(x).nom, niveau: x.niveau, sous: [...decrire(x).details, x.chemin], sansRaison: true,
         actions: [x.type === "dossier" &&
           el("button", {type: "button", clic: () => ouvrir(x.chemin)}, "Explorer")].filter(Boolean),
       }))];
@@ -313,7 +348,7 @@ const VUES = {
   },
 
   async evolution() {
-    const e = await api("evolution", {quand: dateChoisie});
+    const [e] = await Promise.all([api("evolution", {quand: dateChoisie}), chargerConseils()]);
     if (!e.dates.length) return vide("Relance l'analyse de ce dossier dans quelques jours : tu verras ici ce qui a grossi.");
     const choix = el("select", {"aria-label": "Comparer avec"}, [...e.dates].reverse().map(d =>
       el("option", {value: String(d), selected: d === e.choisie}, "Depuis le " + dateHeure(d))));
@@ -324,7 +359,7 @@ const VUES = {
     if (!e.lignes.length) return [outils, vide("Aucun dossier n'a changé de plus de 20 Mo.")];
     return [outils, parMorceaux(e.lignes, x => rang({chemin: x.chemin}, {
       taille: el("span", {classe: x.apres > x.avant ? "plus" : "moins"}, signe(x.apres - x.avant)),
-      sansFinder: true, sous: [parent(x.chemin), `De ${taille(x.avant)} à ${taille(x.apres)}`],
+      nom: nomClair(x.chemin), sansFinder: true, sous: [nomClair(x.chemin) ? x.chemin : parent(x.chemin), `De ${taille(x.avant)} à ${taille(x.apres)}`],
       ouvrir: x.apres > 1e6 ? () => ouvrir(x.chemin) : null}))];
   },
 
@@ -398,10 +433,11 @@ function dessinerCarte(zone, d) {
   function bloc(e, bx, by, bl, bh) {
     const estDossier = e.type === "dossier";
     // La liste juste en dessous donne la même chose au clavier : la carte n'est pas dans l'ordre de tabulation.
-    const b = el("button", {type: "button", tabindex: "-1", title: `${e.nom} : ${taille(e.taille)}`,
+    const nom = nomClair(e.chemin) || e.nom;
+    const b = el("button", {type: "button", tabindex: "-1", title: `${nom} : ${taille(e.taille)}`,
       classe: (estDossier ? "dossier" : "") + (conseils.has(e.chemin) ? " conseil" : ""),
       clic: estDossier ? () => ouvrir(e.chemin) : null},
-      bl > 60 && bh > 26 && el("b", {}, e.nom), bl > 60 && bh > 46 && el("small", {}, taille(e.taille)));
+      bl > 60 && bh > 26 && el("b", {}, nom), bl > 60 && bh > 46 && el("small", {}, taille(e.taille)));
     Object.assign(b.style, {left: bx + "px", top: by + "px", width: bl + "px", height: bh + "px"});
     zone.append(b);
   }
@@ -431,7 +467,7 @@ $("selection-vider").onclick = () => { choisis.clear(); afficherSelection(); aff
 $("selection-jeter").onclick = () => {
   const s = selectionUtile().sort((a, b) => b[1] - a[1]);
   $("conf-titre").textContent = `Mettre ${pluriel(s.length, "élément", "éléments")} à la Corbeille ?`;
-  $("conf-liste").replaceChildren(...s.map(([c, t]) => el("li", {}, el("strong", {}, taille(t) + "  "), c)));
+  $("conf-liste").replaceChildren(...s.map(([c, t]) => el("li", {}, el("strong", {}, taille(t) + "  " + (nomClair(c) ? nomClair(c) + "  " : "")), c)));
   $("conf-note").textContent = "Tu pourras les remettre à leur place tant que la Corbeille n'est pas vidée. " +
     "Attention : un fichier synchronisé avec iCloud (Bureau et Documents, souvent) disparaît aussi de tes autres appareils.";
   $("confirmation").showModal();

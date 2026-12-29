@@ -131,6 +131,7 @@ def verifier(chemin, config, maison=MAISON, code=None):
 
 SUR = "sur"            # se recrée tout seul
 VERIFIER = "verifier"  # à regarder avant
+SAUVEGARDE = "Sauvegarde d'iPhone ou d'iPad"
 INFO = "info"          # à traiter avec un autre outil
 
 # (motif sur le chemin relatif au compte, titre, explication, niveau)
@@ -147,8 +148,8 @@ REGLES_COMPTE = [
      "Versions publiées de tes applis : garde celles qui sont encore en ligne.", VERIFIER),
     (_R(r"Library/Developer/CoreSimulator$"), "Simulateurs iPhone",
      "Dans le Terminal, simulateurs périmés : xcrun simctl delete unavailable. Tous : xcrun simctl delete all", INFO),
-    (_R(r"Library/Application Support/MobileSync/Backup/[^/]+$"), "Sauvegarde d'iPhone ou d'iPad",
-     "Vérifie qu'une sauvegarde plus récente existe avant de la retirer.", VERIFIER),
+    (_R(r"Library/Application Support/MobileSync/Backup/[^/]+$"), SAUVEGARDE,
+     "Peut contenir des photos ou des messages qui n'existent plus ailleurs : vérifie avant de la retirer.", VERIFIER),
     (_R(r"Library/Containers/com\.docker\.docker$"), "Docker",
      "À nettoyer depuis Docker Desktop, ou dans le Terminal : docker system prune", INFO),
     (_R(r"\.ollama/models$"), "Modèles d'IA (Ollama)", "Re-téléchargeables. Plus propre avec : ollama rm", VERIFIER),

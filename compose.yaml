@@ -4,7 +4,7 @@ name: mac-disk-cleaner
 services:
   disque:
     build: .
-    image: mac-disk-cleaner:4.0.2
+    image: mac-disk-cleaner:4.1.0
     container_name: mac-disk-cleaner
     restart: unless-stopped
     read_only: true

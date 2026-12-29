@@ -7,7 +7,8 @@ import stat
 import time
 
 from .config import EST_MAC
-from .protections import conseil_dossier, conseil_fichier
+from .macos import sauvegarde
+from .protections import SAUVEGARDE, conseil_dossier, conseil_fichier
 
 FICHIER_EN_LIGNE = 0x40000000  # SF_DATALESS : élément iCloud qui n'est pas sur le disque
 DETAIL_MINI = 1_000_000        # en dessous, un dossier est compté mais pas détaillé
@@ -80,6 +81,8 @@ class Analyse:
         self._gros = []
         self._ordre = itertools.count()
         self._liens = set()
+        self.non_compte = None
+        self.acces_complet = None
         self._stop = False
 
     def arreter(self):
@@ -217,6 +220,8 @@ class Analyse:
             if noeud is not None:
                 c["chemin"], c["taille"] = noeud.chemin(), noeud.taille
             if c["taille"] >= CONSEIL_MINI:
+                if c["titre"] == SAUVEGARDE:
+                    c["sauvegarde"] = sauvegarde(c["chemin"])
                 finals.append(c)
         self.conseils = sorted(finals, key=lambda c: -c["taille"])
         self.gros = [e[2] for e in sorted(self._gros, key=lambda e: -e[0])]
